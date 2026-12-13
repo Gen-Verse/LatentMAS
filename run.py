@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 from typing import Dict, List, Tuple
 
 from tqdm import tqdm
@@ -82,14 +83,17 @@ def process_batch(
 
 
 def main():
+    # avoid UnicodeEncodeError when printing model outputs on consoles that are not UTF-8 (e.g. cp1252 on Windows)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser()
 
     # core args for experiments
     parser.add_argument("--method", choices=["baseline", "text_mas", "latent_mas"], required=True,
                         help="Which multi-agent method to run: 'baseline', 'text_mas', or 'latent_mas'.")
     parser.add_argument("--model_name", type=str, required=True,
-                        choices=["Qwen/Qwen3-4B", "Qwen/Qwen3-4B", "Qwen/Qwen3-14B"],
-                        help="Model choices to use for experiments (e.g. 'Qwen/Qwen3-14B').")
+                        help="HF model id to use (e.g. 'Qwen/Qwen3-0.6B', 'Qwen/Qwen3-4B', 'Qwen/Qwen3-8B', 'Qwen/Qwen3-14B').")
     parser.add_argument("--max_samples", type=int, default=-1, help="Number of questions to evaluate; set -1 to use all samples.")
     parser.add_argument("--task", choices=["gsm8k", "aime2024", "aime2025", "gpqa", "arc_easy", "arc_challenge", "mbppplus", 'humanevalplus', 'medqa'], default="gsm8k",
                         help="Dataset/task to evaluate. Controls which loader is used.")
@@ -99,7 +103,11 @@ def main():
     parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument("--split", type=str, default="test")
     parser.add_argument("--max_new_tokens", type=int, default=4096)
-    parser.add_argument("--latent_steps", type=int, default=0, help="Number of latent steps for LatentMAS method")
+    parser.add_argument("--latent_steps", type=int, default=10,
+                        help="Number of latent steps for LatentMAS (paper explores 0-80). NOTE: with 0 the Judger ignores the "
+                             "KV of earlier agents unless --relay_kv_at_m0 is given.")
+    parser.add_argument("--relay_kv_at_m0", action="store_true",
+                        help="Pass the previous agents' KV to the Judger even when --latent_steps 0 (KV relay without latent thoughts).")
     parser.add_argument("--temperature", type=float, default=0.6)
     parser.add_argument("--top_p", type=float, default=0.95)
     parser.add_argument("--generate_bs", type=int, default=20, help="Batch size for generation")
@@ -226,7 +234,21 @@ def main():
     total_time = time.time() - start_time
 
     acc, correct = evaluate(preds)
-    
+
+    # token accounting per agent role (paper reports tokens; upstream run.py did not count them).
+    # input = prompt tokens of the agent's own message; output = decoded tokens (latent agents decode none,
+    # their cost is `latent_steps` extra forward passes per sample).
+    token_stats: Dict[str, Dict[str, int]] = {}
+    tokenizer = getattr(model, "tokenizer", None)
+    for res in preds:
+        for a in res.get("agents", []):
+            role = a.get("role", "agent")
+            st = token_stats.setdefault(role, {"input_tokens": 0, "output_tokens": 0, "latent_steps": 0})
+            st["input_tokens"] += len(a.get("input_ids", []))
+            if tokenizer is not None and a.get("output"):
+                st["output_tokens"] += len(tokenizer(a["output"], add_special_tokens=False)["input_ids"])
+            st["latent_steps"] += int(a.get("latent_steps") or 0)
+
     # Load results in JSON format
     print(
         json.dumps(
@@ -240,6 +262,7 @@ def main():
                 "correct": correct,
                 "total_time_sec": round(total_time,4),
                 "time_per_sample_sec": round(total_time / args.max_samples, 4),
+                "token_stats": token_stats,
             },
             ensure_ascii=False,
         )

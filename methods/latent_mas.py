@@ -1,13 +1,11 @@
 from typing import Dict, List, Optional, Tuple
 
 from . import default_agents
-from models import ModelWrapper, _past_length
+from models import ModelWrapper, _past_length, get_relay_mask, set_relay_mask
 from prompts import build_agent_message_sequential_latent_mas, build_agent_message_hierarchical_latent_mas
 from utils import extract_gsm8k_answer, normalize_answer, extract_markdown_python_block, run_with_timeout
 import torch
 import argparse
-from vllm import SamplingParams
-import pdb
 
 try:
     from transformers.cache_utils import Cache
@@ -43,11 +41,15 @@ class LatentMASMethod:
         if self.latent_only:
             self.sequential_info_only = True
 
-        self.sampling_params = SamplingParams(
-            temperature=temperature,
-            top_p=top_p,
-            max_tokens=args.max_new_tokens,
-        )
+        self.sampling_params = None
+        if getattr(args, "use_vllm", False):
+            from vllm import SamplingParams  # only needed (and imported) for the vLLM backend
+
+            self.sampling_params = SamplingParams(
+                temperature=temperature,
+                top_p=top_p,
+                max_tokens=args.max_new_tokens,
+            )
         self.task = args.task
 
     @staticmethod
@@ -67,7 +69,11 @@ class LatentMASMethod:
                 tuple(self._slice_tensor(t, tokens_to_keep) for t in layer)
                 for layer in legacy
             )
-            return past_kv.__class__.from_legacy_cache(trimmed_legacy)
+            trimmed = past_kv.__class__.from_legacy_cache(trimmed_legacy)
+            old_mask = get_relay_mask(past_kv)
+            if old_mask is not None:
+                set_relay_mask(trimmed, old_mask[:, -min(tokens_to_keep, old_mask.shape[1]):])
+            return trimmed
         trimmed_layers = []
         for layer in past_kv:
             if isinstance(layer, tuple):
@@ -155,7 +161,10 @@ class LatentMASMethod:
                     )
             else:
 
-                past_for_decoding = past_kv if self.latent_steps > 0 else None
+                # upstream behaviour: with latent_steps == 0 the Judger ignores the accumulated KV.
+                # --relay_kv_at_m0 keeps the KV of the previous agents' prompts even then (setting B0).
+                relay_at_m0 = bool(getattr(self.args, "relay_kv_at_m0", False))
+                past_for_decoding = past_kv if (self.latent_steps > 0 or relay_at_m0) else None
 
                 if self.args.think:
                         judger_prompts = [f"{prompt}<think>" for prompt in prompts]

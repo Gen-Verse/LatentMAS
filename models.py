@@ -21,10 +21,32 @@ def _ensure_pad_token(tokenizer: AutoTokenizer) -> None:
 
 
 def _past_length(past_key_values: Optional[Tuple]) -> int:
-    if not past_key_values:
+    if past_key_values is None:
+        return 0
+    # transformers >= 4.5x: Cache objects expose get_seq_length(); indexing them was removed in 5.x
+    if hasattr(past_key_values, "get_seq_length"):
+        return int(past_key_values.get_seq_length())
+    if len(past_key_values) == 0:
         return 0
     k = past_key_values[0][0]
     return k.shape[-2]
+
+
+# The attention mask of everything stored in a KV cache is kept on the cache object itself, so that
+# padded positions of earlier agents stay masked when the cache is handed to the next agent.
+_RELAY_MASK_ATTR = "relay_attention_mask"
+
+
+def get_relay_mask(past_key_values) -> Optional[torch.Tensor]:
+    return getattr(past_key_values, _RELAY_MASK_ATTR, None) if past_key_values is not None else None
+
+
+def set_relay_mask(past_key_values, mask: torch.Tensor) -> None:
+    if past_key_values is not None:
+        try:
+            setattr(past_key_values, _RELAY_MASK_ATTR, mask)
+        except AttributeError:  # e.g. plain tuple caches; fall back to all-ones masks
+            pass
 
 
 class ModelWrapper:
@@ -51,7 +73,8 @@ class ModelWrapper:
             else:
                 self.vllm_engine = LLM(model=model_name, tensor_parallel_size=tp_size, gpu_memory_utilization=gpu_util)
             self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
-            
+            self.tokenizer.padding_side = "left"
+
             use_second_hf = bool(getattr(args, "use_second_HF_model", False)) if args else False
             if use_second_hf:
                 self.HF_model = AutoModelForCausalLM.from_pretrained(
@@ -70,6 +93,9 @@ class ModelWrapper:
         # fallback: normal transformers path
         self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
         _ensure_pad_token(self.tokenizer)
+        # decoder-only generation and latent KV hand-over need LEFT padding (right padding corrupts
+        # the last-token hidden state, the KV positions and the first generated token of short rows)
+        self.tokenizer.padding_side = "left"
         with torch.no_grad():
             self.model = AutoModelForCausalLM.from_pretrained(
                 model_name,
@@ -227,7 +253,7 @@ class ModelWrapper:
             raise ValueError("input_ids must be 2D with shape [batch, seq_len]")
         if attention_mask is None:
             attention_mask = torch.ones_like(input_ids, device=self.device)
-        prompt_lengths = attention_mask.sum(dim=1).tolist()
+        prompt_len = input_ids.shape[1]  # generate() returns [prompt (padded), new tokens]
         cache_position = None
         if past_key_values is not None:
             past_len = _past_length(past_key_values)
@@ -238,12 +264,9 @@ class ModelWrapper:
                 device=self.device,
             )
             if past_len > 0:
-                past_mask = torch.ones(
-                    (attention_mask.shape[0], past_len),
-                    dtype=attention_mask.dtype,
-                    device=attention_mask.device,
+                attention_mask = torch.cat(
+                    [self._past_attention_mask(past_key_values, attention_mask), attention_mask], dim=-1
                 )
-                attention_mask = torch.cat([past_mask, attention_mask], dim=-1)
         outputs = self.model.generate(
             input_ids=input_ids,
             attention_mask=attention_mask,
@@ -259,12 +282,27 @@ class ModelWrapper:
         )
         sequences = outputs.sequences
         generations: List[str] = []
-        for idx, length in enumerate(prompt_lengths):
-            length = int(length)
-            generated_ids = sequences[idx, length:]
+        for idx in range(sequences.shape[0]):
+            # slice by the padded prompt length (not the number of real tokens): with left padding the
+            # generated tokens always start at column `prompt_len`
+            generated_ids = sequences[idx, prompt_len:]
             text = self.tokenizer.decode(generated_ids, skip_special_tokens=True).strip()
             generations.append(text)
         return generations, outputs.past_key_values
+
+    @staticmethod
+    def _past_attention_mask(past_key_values, like: torch.Tensor) -> torch.Tensor:
+        """Mask [B, past_len] of the tokens already in the cache (all ones if unknown)."""
+        past_len = _past_length(past_key_values)
+        stored = get_relay_mask(past_key_values)
+        if stored is not None and tuple(stored.shape) == (like.shape[0], past_len):
+            return stored.to(device=like.device, dtype=like.dtype)
+        return torch.ones((like.shape[0], past_len), dtype=like.dtype, device=like.device)
+
+    @staticmethod
+    def _position_ids(full_mask: torch.Tensor, new_len: int) -> torch.Tensor:
+        """Positions of the last `new_len` columns, counting only real (unmasked) tokens."""
+        return (full_mask.long().cumsum(-1) - 1).clamp(min=0)[:, -new_len:]
 
     def tokenize_text(self, text: str) -> torch.Tensor:
         return self.tokenizer(
@@ -293,20 +331,20 @@ class ModelWrapper:
         if past_key_values is not None:
             past_len = _past_length(past_key_values)
             if past_len > 0:
-                past_mask = torch.ones(
-                    (attention_mask.shape[0], past_len),
-                    dtype=attention_mask.dtype,
-                    device=attention_mask.device,
+                attention_mask = torch.cat(
+                    [self._past_attention_mask(past_key_values, attention_mask), attention_mask], dim=-1
                 )
-                attention_mask = torch.cat([past_mask, attention_mask], dim=-1)
+        full_mask = attention_mask  # [B, past_len + prompt_len]; grows by one column per latent step
 
         outputs = self.model(
             input_ids=input_ids,
-            attention_mask=attention_mask,
+            attention_mask=full_mask,
+            position_ids=self._position_ids(full_mask, input_ids.shape[1]),
             past_key_values=past_key_values,
             use_cache=True,
             output_hidden_states=True,
             return_dict=True,
+            logits_to_keep=1,  # only hidden states are used here; avoids a [B, T, vocab] logits tensor on long prompts
         )
         past = outputs.past_key_values
 
@@ -330,15 +368,15 @@ class ModelWrapper:
             
             latent_embed = latent_vec.unsqueeze(1)
 
-            past_len = _past_length(past)
-            latent_mask = torch.ones(
-                (latent_embed.shape[0], past_len + 1),
-                dtype=torch.long,
-                device=self.device,
+            # keep the padding of the prompt (and of earlier agents) masked; the latent token is real
+            full_mask = torch.cat(
+                [full_mask, torch.ones((full_mask.shape[0], 1), dtype=full_mask.dtype, device=full_mask.device)],
+                dim=-1,
             )
             outputs = self.model(
                 inputs_embeds=latent_embed,
-                attention_mask=latent_mask,
+                attention_mask=full_mask,
+                position_ids=self._position_ids(full_mask, 1),
                 past_key_values=past,
                 use_cache=True,
                 output_hidden_states=True,
@@ -347,6 +385,7 @@ class ModelWrapper:
             past = outputs.past_key_values
             last_hidden = outputs.hidden_states[-1][:, -1, :]
 
+        set_relay_mask(past, full_mask)
         return past
     
     @torch.no_grad()

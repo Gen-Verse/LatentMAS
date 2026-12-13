@@ -1,6 +1,11 @@
-transformers
-torch
-numpy
+# Versions verified with Qwen3-0.6B (see KV_RELAY_PLAN_VI.md, section 1.2):
+#   transformers 4.51.3 / 4.53.3 crash in the Judger KV hand-over, 5.x removed Cache indexing.
+transformers>=4.55.4,<4.58
+torch>=2.5
+numpy<2
 tqdm
 accelerate
-datasets
+datasets<4
+matplotlib
+# optional, only for --use_vllm:
+# vllm

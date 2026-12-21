@@ -37,8 +37,30 @@ def model_tag(model, quant):
     return f"{model.replace('/', '--')}_{'nf4' if quant in ('4bit', 'nf4') else 'bf16'}"
 
 
+CORE_SETTINGS = "A,C,D,B0,B10,B40,E40,Lps40,Kdb0,Kqi0"   # --profile core: the settings that carry the conclusions (cheaper at large n)
+
+
+def ensure_data(args, run):
+    """squad_n<N> / hotpot_n<N> (and the synthetic sets) are built once from the public datasets; deterministic (seed 7, prefix-stable)."""
+    need = []
+    for stem, which, n in (("squad_n%d", "squad,hotpot", args.size), ("eq_linear_n%d", "eq_linear,eq_compose,reg_lookup", args.synth_size)):
+        first = which.split(",")[0]
+        if not (HERE / "data" / f"{first}_n{n}.jsonl").exists():
+            need.append(["prep_asym_data.py", "--n", str(n), "--which", which, "--suffix", f"_n{n}"])
+    for argv in need:
+        print("    data:", " ".join(argv), "(needs network or the HF datasets cache)", flush=True)
+        if run:
+            subprocess.run([PY, "-X", "utf8", *argv], cwd=HERE, check=True, env={**os.environ, "PYTHONUTF8": "1"})
+
+
 def build(args, run_dir):
-    n_pub, n_syn, n_thk, n_g = (2, 2, 2, 2) if args.smoke else (100, 16, 30, 30)
+    size = 2 if args.smoke else args.size
+    n_syn = 2 if args.smoke else min(args.synth_size, 16 if args.synth_size == 20 else args.synth_size)
+    n_thk = 2 if args.smoke else args.think_n
+    n_g = 2 if args.smoke else 30
+    shards = 1 if args.smoke else max(1, args.shards)
+    pub = args.settings or (CORE_SETTINGS if args.profile == "core" else PUBLIC_SETTINGS)
+    thk = THINK_SETTINGS if args.profile == "full" else "B0,B10,C,Kdb0"
     q_asym = ["--quant", "4bit" if args.quant in ("4bit", "nf4") else "none"]
     q_phase = ["--quant", "nf4" if args.quant in ("4bit", "nf4") else "none"]
     jobs = []
@@ -46,17 +68,24 @@ def build(args, run_dir):
     def add(suite, name, argv, **kw):
         jobs.append(dict(suite=suite, name=name, argv=[PY, "-X", "utf8", *argv], out=run_dir / suite / name, **kw))
 
-    for ds in ("squad_n100", "hotpot_n100"):
-        add("asym_public", ds, ["run_asym.py", "--model", args.model, *q_asym, "--device", args.device, "--thinking", "0",
-                                "--max_new_tokens", "160", *ASYM_COMMON, "--datasets", ds, "--n", str(n_pub),
-                                "--settings", PUBLIC_SETTINGS, "--out", "{out}"], asym=True)
-    add("asym_synth", "synthetic", ["run_asym.py", "--model", args.model, *q_asym, "--device", args.device, "--thinking", "0",
-                                    "--max_new_tokens", "160", *ASYM_COMMON, "--datasets", "eq_linear_n20,eq_compose_n20,reg_lookup_n20",
-                                    "--n", str(n_syn), "--settings", SYNTH_SETTINGS, "--out", "{out}"], asym=True)
-    for ds in ("squad_n100", "hotpot_n100"):
-        add("asym_thinking", ds, ["run_asym.py", "--model", args.model, *q_asym, "--device", args.device, "--thinking", "1",
-                                  "--max_new_tokens", "1536", *ASYM_COMMON, "--datasets", ds, "--n", str(n_thk),
-                                  "--settings", THINK_SETTINGS, "--out", "{out}"], asym=True)
+    def asym(suite, label, ds, total, settings, thinking, max_new):
+        chunk = -(-total // shards)
+        for part in range(shards):
+            off, n = part * chunk, min(chunk, total - part * chunk)
+            if n <= 0:
+                break
+            name = label if shards == 1 else f"{label}_part{part:02d}"
+            add(suite, name, ["run_asym.py", "--model", args.model, *q_asym, "--device", args.device, "--thinking", str(thinking),
+                              "--max_new_tokens", str(max_new), *ASYM_COMMON, "--datasets", ds, "--offset", str(off), "--n", str(n),
+                              "--settings", settings, "--out", "{out}"], asym=True, group=label)
+
+    for stem in ("squad", "hotpot"):
+        ds = f"{stem}_n{args.size}"
+        asym("asym_public", ds, ds, size, pub, 0, 160)
+    asym("asym_synth", "synthetic", f"eq_linear_n{args.synth_size},eq_compose_n{args.synth_size},reg_lookup_n{args.synth_size}", n_syn, SYNTH_SETTINGS, 0, 160)
+    for stem in ("squad", "hotpot"):
+        ds = f"{stem}_n{args.size}"
+        asym("asym_thinking", ds, ds, n_thk, thk, 1, 1536)
     add("gsm8k", "msweep_core", ["kv_phase2.py", "--model", args.model, *q_phase, "--n", str(n_g), "--max_new", "384", "--out", "{out}"])
     add("gsm8k", "msweep_ext", ["kv_phase2_msweep.py", "--model", args.model, *q_phase, "--n", str(n_g), "--ms", "10,20,80", "--out", "{out}"])
     hf = ["--hf-home", args.hf_home] if args.hf_home else []
@@ -64,7 +93,7 @@ def build(args, run_dir):
     seeds = ["1"] if args.smoke else [str(s) for s in args.seeds]
     for case, seed in itertools.product(cases, seeds):
         add("h6_paperlike", f"{case}_seed{seed}",
-            ["run_paperlike.py", "--profile", "server", "--model", args.model, *hf, "--samples", str(n_g), "--seeds", seed,
+            ["run_paperlike.py", "--profile", "server", "--model", args.model, *hf, "--samples", str(args.gsm_n if not args.smoke else 2), "--seeds", seed,
              "--cases", case, "--out", "{out}", "--run"])
     if args.suite != "all":
         jobs = [j for j in jobs if j["suite"] == args.suite]
@@ -108,6 +137,13 @@ def main():
     ap.add_argument("--quant", default="none", choices=["none", "4bit", "nf4"], help="none = bf16 (about 2 GB per 1B parameters)")
     ap.add_argument("--suite", default="all", choices=["all", "asym_public", "asym_synth", "asym_thinking", "gsm8k", "h6_paperlike"])
     ap.add_argument("--run-id", help="name of the run folder; default = timestamp. Re-using an id resumes that run (needed for SLURM arrays)")
+    ap.add_argument("--size", type=int, default=100, help="items per SQuAD / HotpotQA set (data/<set>_n<size>.jsonl is built if missing)")
+    ap.add_argument("--synth-size", type=int, default=20, help="items in the synthetic sets built (<=16 used when 20, to match the 4B study)")
+    ap.add_argument("--think-n", type=int, default=30, help="items per thinking run (slow: minutes per item)")
+    ap.add_argument("--gsm-n", type=int, default=30, help="GSM8K items for the h6 / paper-like suite")
+    ap.add_argument("--profile", choices=["full", "core"], default="full", help="core = fewer settings, for large --size")
+    ap.add_argument("--settings", help="override the asym_public settings, comma separated")
+    ap.add_argument("--shards", type=int, default=1, help="split every asym command into K independent parts (offset/n) so a cluster can run them in parallel")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--hf-home", help="HF cache holding the model (offline clusters)")
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="seeds for the paper-like (h6) suite")
@@ -124,6 +160,8 @@ def main():
     env = {**os.environ, "PYTHONUTF8": "1"}
     if args.hf_home:
         env["HF_HOME"] = args.hf_home
+    if not args.smoke:
+        ensure_data(args, args.run)
     status = {}
     mf = run_dir / "manifest.json"
     if mf.exists():

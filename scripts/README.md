@@ -62,3 +62,17 @@ Tuỳ chọn: `--quant 4bit` (GPU nhỏ), `--hf-home`, `--seeds 1 2 3` (h6, mặ
 - Mọi số chỉ để quan sát: n nhỏ, ít seed, khớp mềm chưa phải LLM-judge.
 - Prompt đã tinh chỉnh cho 4B (`--terse 1`, `max_new_tokens 160`); model lớn có thể trả lời dài hơn, hãy xem `out:` trong log trước khi so sánh EM.
 - Lỗi thinking của H6 mới thấy ở 0,6B; nhóm `h6_paperlike` ở model lớn chính là phép kiểm tra đó.
+
+## 8. Chạy trên lượng dữ liệu lớn (server)
+```bash
+# 1000 câu mỗi bộ SQuAD, HotpotQA; profile core = 10 setting thay vì 15; chia 8 phần để chạy song song
+python scripts/run_suite.py --model Qwen/Qwen3-8B --suite asym_public --size 1000 --profile core --shards 8 --list   # xem 16 lệnh
+MODEL=Qwen/Qwen3-8B SUITE=asym_public SIZE=1000 SHARDS=8 PROFILE=core sbatch --array=0-15 scripts/slurm_array.sbatch
+python scripts/analyse_run.py results/Qwen--Qwen3-8B_bf16/slurm-<jobid>                                        # gộp các phần thành SUMMARY_*.md
+```
+- `--size N`: số câu mỗi bộ. File `kv_relay/data/squad_n<N>.jsonl` và `hotpot_n<N>.jsonl` được dựng tự động nếu chưa có (cần mạng hoặc cache HF datasets một lần; hạt giống cố định 7, N câu đầu luôn trùng với bộ nhỏ hơn: đã kiểm tra n=100 và n=300).
+- `--shards K`: mỗi lệnh `asym` chia thành K phần độc lập (`--offset`, `--n`), mỗi phần một tác vụ GPU; dùng cùng `--run-id` để các phần nằm chung một run.
+- `--profile core`: chỉ các setting mang kết luận (A, C, D, B0, B10, B40, E40, Lps40, Kdb0, Kqi0); `--settings` tự chọn tuỳ ý.
+- `--think-n`, `--gsm-n`, `--synth-size`: số câu cho nhóm thinking, GSM8K/h6 và synthetic.
+- Thời gian ước lượng thô: 4B nf4 trên GTX 1650 mất khoảng 45 s/câu cho 8 setting non-thinking; GPU server nhanh hơn nhưng chưa đo. Thử `--smoke` và một phần nhỏ trước khi gửi cả mảng.
+- Hai lưu ý: SQuAD dev có khoảng 10 nghìn câu, HotpotQA dev khoảng 7,4 nghìn; vượt quá cần sửa `prep_asym_data.py`. Với n lớn nên dùng giám khảo LLM thay cho khớp mềm (chưa có sẵn).

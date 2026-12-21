@@ -9,7 +9,7 @@ pip install torch==2.5.1 && pip install -r requirements.txt -r kv_relay/requirem
 export PYTHONUTF8=1 HF_HOME=/duong/dan/hf_cache           # máy offline: tải sẵn model vào HF_HOME
 huggingface-cli download Qwen/Qwen3-8B Qwen/Qwen3-4B       # model cần chạy và model giám khảo (mặc định 4B)
 ```
-Dữ liệu `kv_relay/data/squad_n512.jsonl`, `hotpot_n512.jsonl` được dựng tự động ở lần chạy đầu (cần mạng hoặc cache HF datasets một lần; hạt giống 7, N câu đầu luôn trùng với bộ nhỏ hơn, đã kiểm tra n=100 và n=300).
+Dữ liệu 512 câu (`kv_relay/data/{squad,hotpot,eq_linear,eq_compose,reg_lookup}_n512.jsonl`) đã nằm trong repo nên máy chủ offline vẫn chạy được. Dựng lại hoặc đổi cỡ: `python kv_relay/prep_asym_data.py --n N --which squad,hotpot --suffix _nN` (SQuAD/HotpotQA cần mạng hoặc cache HF datasets một lần; hạt giống 7, N câu đầu luôn trùng với bộ nhỏ hơn).
 
 ## 2. Job mặc định (`--suite asym`)
 Ba benchmark, mỗi benchmark 512 câu, cùng bộ cấu hình `core` (latent trước, rồi đối chứng, rồi tham chiếu):

@@ -59,7 +59,7 @@ def ensure_data(args, run):
 
 def build(args, run_dir):
     size = 2 if args.smoke else args.size
-    n_syn = 2 if args.smoke else min(args.synth_size, 16 if args.synth_size == 20 else args.synth_size)
+    n_syn = 2 if args.smoke else args.synth_size
     n_thk = 2 if args.smoke else args.think_n
     n_g = 2 if args.smoke else 30
     shards = 1 if args.smoke else max(1, args.shards)
@@ -102,7 +102,9 @@ def build(args, run_dir):
     for stem in ("squad", "hotpot"):
         ds = f"{stem}_n{args.size}"
         asym("asym_thinking", ds, ds, n_thk, thk, 1, 1536)
-    if args.suite != "all":
+    if args.suite == "asym":
+        jobs = [j for j in jobs if j["suite"] in ("asym_public", "asym_synth")]
+    elif args.suite != "all":
         jobs = [j for j in jobs if j["suite"] == args.suite]
     return jobs
 
@@ -142,10 +144,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True, help="e.g. Qwen/Qwen3-8B, Qwen/Qwen3-14B")
     ap.add_argument("--quant", default="none", choices=["none", "4bit", "nf4"], help="none = bf16 (about 2 GB per 1B parameters)")
-    ap.add_argument("--suite", default="all", choices=["all", "asym_public", "asym_synth", "asym_thinking", "gsm8k", "h6_paperlike"])
+    ap.add_argument("--suite", choices=["asym", "all", "asym_public", "asym_synth", "asym_thinking", "gsm8k", "h6_paperlike"], default="asym",
+                    help="asym = SQuAD + HotpotQA + synthetic (default); all = also gsm8k, h6_paperlike, asym_thinking")
     ap.add_argument("--run-id", help="name of the run folder; default = timestamp. Re-using an id resumes that run (needed for SLURM arrays)")
     ap.add_argument("--size", type=int, default=512, help="items per SQuAD / HotpotQA set (data/<set>_n<size>.jsonl is built if missing)")
-    ap.add_argument("--synth-size", type=int, default=20, help="items in the synthetic sets built (<=16 used when 20, to match the 4B study)")
+    ap.add_argument("--synth-size", type=int, default=512, help="items in each synthetic set (eq_linear, eq_compose, reg_lookup)")
     ap.add_argument("--think-n", type=int, default=30, help="items per thinking run (slow: minutes per item)")
     ap.add_argument("--gsm-n", type=int, default=30, help="GSM8K items for the h6 / paper-like suite")
     ap.add_argument("--profile", choices=["core", "full"], default="core", help="core = the settings that carry the conclusions, latent first (9 for asym); full = adds B2/B5/B20/B80/Kdb10/Kqi0 for completeness")

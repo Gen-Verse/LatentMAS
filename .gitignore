@@ -14,4 +14,6 @@ venv/
 LatentMAS_architecture_20261112/
 kv_relay/__pycache__/
 results/_smoke/
+results/_test/
+results/_tmp/
 scripts/__pycache__/

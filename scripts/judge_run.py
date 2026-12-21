@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """LLM judge for the asymmetric runs: is the model's answer equivalent to the gold answer?
 
-    python scripts/judge_run.py results/<model>/<run-id> --judge-model Qwen/Qwen3-8B [--quant none|4bit] [--limit N]
+    python scripts/judge_run.py results/<model>/<run-id> --judge-model Qwen/Qwen3-4B [--quant none|4bit] [--limit N]
 
 Reads every asym_*/<command>/records.jsonl of a run, judges only the answers that exact match (EM) did not already accept,
 writes <command>/judged.jsonl (every record + `judge` = 1/0/null) and one table per dataset: SUMMARY_JUDGE_<suite>_<dataset>.md
@@ -15,13 +15,22 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "kv_relay"))
 
-PROMPT = """You are grading a question-answering system.
+PROMPT = """You are a strict grader for question answering. Decide whether the system answer states the same answer as a reference answer.
+
+Rules:
+- CORRECT only if the system answer contains the key fact of a reference answer (same entity, number, date or concept). Different wording, extra words, or a longer sentence around the right fact are fine.
+- INCORRECT if it names a different entity, number or concept, even a related, broader, narrower or plausible one; if it only lists many possibilities without committing; if it is vague; or if it says it does not know / is empty.
+- Judge only against the reference; do not use your own knowledge of whether the system answer could also be true.
+
+Examples:
+Question: Who wrote Hamlet? Reference: William Shakespeare. System answer: Shakespeare wrote it in about 1600. -> CORRECT
+Question: Which organisms do antibiotics not affect? Reference: fungi. System answer: eukaryotes -> INCORRECT
+Question: In which year did the war end? Reference: 1945. System answer: 1944 -> INCORRECT
+Question: What did the law reduce? Reference: pollution. System answer: It can affect the environment in many ways. -> INCORRECT
 
 Question: {q}
 Reference answer(s): {gold}
 System answer: {pred}
-
-Does the system answer give the same answer as a reference answer? Extra words, different wording, formatting, or a longer sentence that clearly states the reference answer all count as correct. An answer that is different, contradicts the reference, is empty, says it does not know, or lists several alternatives without committing counts as incorrect.
 Reply with exactly one word: CORRECT or INCORRECT."""
 
 
@@ -61,8 +70,8 @@ def judge_one(tok, model, rec, max_pred_chars=400):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--judge-model", default="Qwen/Qwen3-8B")
-    ap.add_argument("--quant", default="none", choices=["none", "4bit", "nf4"])
+    ap.add_argument("--judge-model", default="Qwen/Qwen3-4B", help="default Qwen3-4B")
+    ap.add_argument("--quant", default="none", choices=["none", "4bit", "nf4"], help="judge precision (none = bf16, ~8 GB for 4B)")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--limit", type=int, help="judge at most N records per file (spot check)")
     ap.add_argument("--glob", default="asym_*/*/records.jsonl")

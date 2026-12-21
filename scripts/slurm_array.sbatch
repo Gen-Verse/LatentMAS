@@ -1,6 +1,6 @@
 #!/bin/bash
 # One command of the suite per array task. Edit the #SBATCH lines and the variables below for your cluster.
-#   sbatch --array=0-14 scripts/slurm_array.sbatch      # all commands of the suite; all tasks of one array share the run-id slurm-<jobid>
+#   sbatch --array=0-30 scripts/slurm_array.sbatch      # all 31 commands (5 asym + 2 gsm8k + 24 h6); all tasks of one array share the run-id slurm-<jobid>
 #   MODEL=Qwen/Qwen3-14B sbatch --array=0-4 scripts/slurm_array.sbatch   # only the asym_* commands
 #SBATCH --job-name=kvrelay
 #SBATCH --gpus=1

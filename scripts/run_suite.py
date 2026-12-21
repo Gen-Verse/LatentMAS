@@ -26,18 +26,22 @@ RESULTS = REPO / "results"
 PY = sys.executable
 
 ASYM_COMMON = ["--temperature", "0.001", "--allow_unknown", "1", "--terse", "1"]
-# A=database visible, C=question only, D=text relay, B<m>=prompt KV + m latent steps, E=KV of another item,
-# Lps=latent only (prompt masked), Kdb=only database tokens kept, Kqi=everything except database tokens
-PUBLIC_SETTINGS = "A,C,D,B0,B2,B5,B10,B20,B40,B80,E40,Lps40,Kdb0,Kdb10,Kqi0"
-SYNTH_SETTINGS = "A,C,D,B0,B10,B40,B80,E40,Lps40,Kdb0,Kdb40,Kqi0"
-THINK_SETTINGS = "B0,B10,C,D,Kdb0"
+# A=database visible, C=question only, D=text relay, B<m>=prompt KV + m latent steps, E=KV of another item (derangement control),
+# Lps=latent only (prompt masked), Kdb=only database tokens kept, Kqi=everything except database tokens.
+# Order = priority: latent relay first, then its controls, then the references.  (4B study: B0 = B2 = B5 = B10 = B20, so B2/B5/B20 are only in --profile full)
+CORE_PUBLIC = "B0,B10,B40,Lps40,E40,Kdb0,C,D,A"
+FULL_PUBLIC = "B0,B2,B5,B10,B20,B40,B80,Lps40,E40,Kdb0,Kdb10,Kqi0,C,D,A"
+CORE_SYNTH = "B0,B10,B40,B80,Lps40,E40,Kdb0,C,D,A"
+FULL_SYNTH = "B0,B10,B40,B80,Lps40,E40,Kdb0,Kdb40,Kqi0,C,D,A"
+CORE_THINK = "B0,B10,C,D"
+FULL_THINK = "B0,B10,Kdb0,C,D"
+CORE_CASES = ["prompt_kv", "prompt_kv_sender_omit", "latent_m10", "latent_m40", "baseline", "text_mas", "prompt_kv_sender_closed"]
+FULL_CASES = ["prompt_kv", "prompt_kv_sender_omit", "latent_m10", "latent_m40", "latent_m0", "baseline", "text_mas", "prompt_kv_sender_closed"]
 
 
 def model_tag(model, quant):
     return f"{model.replace('/', '--')}_{'nf4' if quant in ('4bit', 'nf4') else 'bf16'}"
 
-
-CORE_SETTINGS = "A,C,D,B0,B10,B40,E40,Lps40,Kdb0,Kqi0"   # --profile core: the settings that carry the conclusions (cheaper at large n)
 
 
 def ensure_data(args, run):
@@ -59,8 +63,10 @@ def build(args, run_dir):
     n_thk = 2 if args.smoke else args.think_n
     n_g = 2 if args.smoke else 30
     shards = 1 if args.smoke else max(1, args.shards)
-    pub = args.settings or (CORE_SETTINGS if args.profile == "core" else PUBLIC_SETTINGS)
-    thk = THINK_SETTINGS if args.profile == "full" else "B0,B10,C,Kdb0"
+    core = args.profile == "core"
+    pub = args.settings or (CORE_PUBLIC if core else FULL_PUBLIC)
+    thk = CORE_THINK if core else FULL_THINK
+    syn = CORE_SYNTH if core else FULL_SYNTH
     q_asym = ["--quant", "4bit" if args.quant in ("4bit", "nf4") else "none"]
     q_phase = ["--quant", "nf4" if args.quant in ("4bit", "nf4") else "none"]
     jobs = []
@@ -79,22 +85,23 @@ def build(args, run_dir):
                               "--max_new_tokens", str(max_new), *ASYM_COMMON, "--datasets", ds, "--offset", str(off), "--n", str(n),
                               "--settings", settings, "--out", "{out}"], asym=True, group=label)
 
+    # order = priority: latent relay on real text, synthetic, GSM8K latent sweep, paper-like pipeline (thinking-tag failure), thinking-mode runs last (slowest)
     for stem in ("squad", "hotpot"):
         ds = f"{stem}_n{args.size}"
         asym("asym_public", ds, ds, size, pub, 0, 160)
-    asym("asym_synth", "synthetic", f"eq_linear_n{args.synth_size},eq_compose_n{args.synth_size},reg_lookup_n{args.synth_size}", n_syn, SYNTH_SETTINGS, 0, 160)
-    for stem in ("squad", "hotpot"):
-        ds = f"{stem}_n{args.size}"
-        asym("asym_thinking", ds, ds, n_thk, thk, 1, 1536)
+    asym("asym_synth", "synthetic", f"eq_linear_n{args.synth_size},eq_compose_n{args.synth_size},reg_lookup_n{args.synth_size}", n_syn, syn, 0, 160)
     add("gsm8k", "msweep_core", ["kv_phase2.py", "--model", args.model, *q_phase, "--n", str(n_g), "--max_new", "384", "--out", "{out}"])
     add("gsm8k", "msweep_ext", ["kv_phase2_msweep.py", "--model", args.model, *q_phase, "--n", str(n_g), "--ms", "10,20,80", "--out", "{out}"])
     hf = ["--hf-home", args.hf_home] if args.hf_home else []
-    cases = ["baseline", "text_mas", "latent_m0", "prompt_kv", "latent_m10", "latent_m40", "prompt_kv_sender_omit", "prompt_kv_sender_closed"]
+    cases = CORE_CASES if core else FULL_CASES
     seeds = ["1"] if args.smoke else [str(s) for s in args.seeds]
-    for case, seed in itertools.product(cases, seeds):
+    for seed, case in itertools.product(seeds, cases):          # seed 1 for every case first, then seed 2, 3
         add("h6_paperlike", f"{case}_seed{seed}",
             ["run_paperlike.py", "--profile", "server", "--model", args.model, *hf, "--samples", str(args.gsm_n if not args.smoke else 2), "--seeds", seed,
              "--cases", case, "--out", "{out}", "--run"])
+    for stem in ("squad", "hotpot"):
+        ds = f"{stem}_n{args.size}"
+        asym("asym_thinking", ds, ds, n_thk, thk, 1, 1536)
     if args.suite != "all":
         jobs = [j for j in jobs if j["suite"] == args.suite]
     return jobs
@@ -137,11 +144,11 @@ def main():
     ap.add_argument("--quant", default="none", choices=["none", "4bit", "nf4"], help="none = bf16 (about 2 GB per 1B parameters)")
     ap.add_argument("--suite", default="all", choices=["all", "asym_public", "asym_synth", "asym_thinking", "gsm8k", "h6_paperlike"])
     ap.add_argument("--run-id", help="name of the run folder; default = timestamp. Re-using an id resumes that run (needed for SLURM arrays)")
-    ap.add_argument("--size", type=int, default=100, help="items per SQuAD / HotpotQA set (data/<set>_n<size>.jsonl is built if missing)")
+    ap.add_argument("--size", type=int, default=512, help="items per SQuAD / HotpotQA set (data/<set>_n<size>.jsonl is built if missing)")
     ap.add_argument("--synth-size", type=int, default=20, help="items in the synthetic sets built (<=16 used when 20, to match the 4B study)")
     ap.add_argument("--think-n", type=int, default=30, help="items per thinking run (slow: minutes per item)")
     ap.add_argument("--gsm-n", type=int, default=30, help="GSM8K items for the h6 / paper-like suite")
-    ap.add_argument("--profile", choices=["full", "core"], default="full", help="core = fewer settings, for large --size")
+    ap.add_argument("--profile", choices=["core", "full"], default="core", help="core = the settings that carry the conclusions, latent first (9 for asym); full = adds B2/B5/B20/B80/Kdb10/Kqi0 for completeness")
     ap.add_argument("--settings", help="override the asym_public settings, comma separated")
     ap.add_argument("--shards", type=int, default=1, help="split every asym command into K independent parts (offset/n) so a cluster can run them in parallel")
     ap.add_argument("--device", default="cuda")

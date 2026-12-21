@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-4B", "datasets": "squad_n100", "n": 52, "offset": 48, "settings": "B0,B2,B5,B10,B20,C,Lps40,D", "max_new_tokens": 160, "temperature": 0.001, "thinking": 0, "allow_unknown": 1, "terse": 1, "quant": "4bit", "device": "cuda", "out": "runs/phase2/followup_20261221/nt_ext_squad"}, "n": 416}

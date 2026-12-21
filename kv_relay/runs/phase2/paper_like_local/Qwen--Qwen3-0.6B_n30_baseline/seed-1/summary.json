@@ -1,0 +1,18 @@
+{
+ "method": "baseline",
+ "model": "Qwen/Qwen3-0.6B",
+ "split": "test",
+ "seed": 1,
+ "max_samples": 30,
+ "accuracy": 0.6666666666666666,
+ "correct": 20,
+ "total_time_sec": 1752.3504,
+ "time_per_sample_sec": 58.4117,
+ "token_stats": {
+  "singleagent": {
+   "input_tokens": 4143,
+   "output_tokens": 32415,
+   "latent_steps": 0
+  }
+ }
+}

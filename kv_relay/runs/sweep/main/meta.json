@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-0.6B", "datasets": "eq_linear_n20,reg_lookup_n20", "n": 20, "settings": "A,C,D,B0,B5,B10,B20,B40,B80,E40,L5,L10,L20,L40,L80,Lp5,Lp10,Lp20,Lp40,Lp80,LE40,LpE40", "max_new_tokens": 64, "temperature": 0.001, "thinking": 0, "allow_unknown": 0, "device": "cuda", "out": "runs/sweep/main"}, "n": 880}

@@ -1,0 +1,8 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "quant": "none",
+  "max_new": 384,
+  "task": "gsm8k",
+  "split": "test",
+  "thinking": false
+}

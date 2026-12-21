@@ -1,0 +1,11 @@
+{
+  "model": "Qwen/Qwen3-0.6B",
+  "quant": "none",
+  "task": "gsm8k",
+  "m": 40,
+  "resp_len": 40,
+  "max_new": 384,
+  "keep_k": 8,
+  "thinking": 0,
+  "seed": 0
+}

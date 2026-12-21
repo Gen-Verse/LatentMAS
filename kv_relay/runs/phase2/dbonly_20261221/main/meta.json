@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-4B", "datasets": "squad_n100,hotpot_n100", "n": 100, "offset": 0, "settings": "Kdb0,Kdb10,Kqi0", "max_new_tokens": 160, "temperature": 0.001, "thinking": 0, "allow_unknown": 1, "terse": 1, "quant": "4bit", "device": "cuda", "out": "runs/phase2/dbonly_20261221/main"}, "n": 600}

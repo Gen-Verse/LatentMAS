@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-4B", "datasets": "reg_lookup_r5,reg_lookup_n30_8,eq_linear_n8,eq_compose_n8,reg_2hop,squad,hotpot", "n": 6, "settings": "A,C,D,B0,B10,B40,B80,E40,Lps0,Lps40", "max_new_tokens": 160, "temperature": 0.001, "thinking": 0, "allow_unknown": 0, "terse": 1, "quant": "4bit", "device": "cuda", "out": "runs/q4b/main"}, "n": 420}

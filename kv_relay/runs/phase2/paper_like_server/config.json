@@ -1,0 +1,29 @@
+{
+  "experiment": {
+    "name": "paper_like_gsm8k_4b_bf16",
+    "method": "latent_mas",
+    "model_name": "Qwen/Qwen3-4B",
+    "task": "gsm8k",
+    "prompt": "sequential",
+    "split": "test",
+    "max_samples": 30,
+    "max_new_tokens": 2048,
+    "temperature": 0.6,
+    "top_p": 0.95,
+    "generate_bs": 1,
+    "latent_steps": 10,
+    "latent_space_realign": true,
+    "relay_kv_at_m0": false,
+    "think": true,
+    "device": "cuda",
+    "dtype": "bfloat16",
+    "use_vllm": false
+  },
+  "machine": {
+    "offline": "on",
+    "output_root": "../kv_relay/runs/phase2/paper_like_server"
+  },
+  "sweep": {
+    "seed": [1, 2, 3]
+  }
+}

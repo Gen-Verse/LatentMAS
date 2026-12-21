@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-4B", "datasets": "squad_n48", "n": 10, "offset": 0, "settings": "C,Lps40", "max_new_tokens": 160, "temperature": 0.001, "thinking": 0, "allow_unknown": 1, "terse": 1, "quant": "4bit", "device": "cuda", "out": "D:\\Projects\\a2i2\\kv_relay\\runs\\phase2\\asym_public_4b_nf4_controls_n10\\squad\\controls"}, "n": 20}

@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-0.6B", "datasets": "reg_lookup", "n": 2, "settings": "A,C,D,B0,B10,E10", "max_new_tokens": 64, "temperature": 0.001, "thinking": 0, "device": "cuda", "out": "runs/smoke"}, "n": 12}

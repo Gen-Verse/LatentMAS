@@ -1,0 +1,1 @@
+{"args": {"model": "Qwen/Qwen3-4B", "datasets": "eq_linear_n20,eq_compose_n20,reg_lookup_n20", "n": 16, "settings": "A,C,D,B0,B10,B40,B80,E40,Lps40", "max_new_tokens": 160, "temperature": 0.001, "thinking": 0, "allow_unknown": 1, "terse": 1, "quant": "4bit", "device": "cuda", "out": "runs/phase2/asym_4b"}, "n": 432}

@@ -1,0 +1,8 @@
+{"id": "eq_linear-0", "dataset": "eq_linear", "question": "What is q(5)?", "database": "FUNCTION TABLE\nh(x) = 3*x + 1\nq(x) = 2*x + 8\nr(x) = 3*x + 2", "gold": ["18"], "meta": {"func": "q", "x": 5, "a": 2, "b": 8}}
+{"id": "eq_linear-1", "dataset": "eq_linear", "question": "What is g(5)?", "database": "FUNCTION TABLE\ng(x) = 2*x + 4\np(x) = 5*x + 5\ns(x) = 2*x + 4", "gold": ["14"], "meta": {"func": "g", "x": 5, "a": 2, "b": 4}}
+{"id": "eq_linear-2", "dataset": "eq_linear", "question": "What is f(3)?", "database": "FUNCTION TABLE\nf(x) = 3*x + 1\ng(x) = 5*x + 3\ns(x) = 2*x + 4", "gold": ["10"], "meta": {"func": "f", "x": 3, "a": 3, "b": 1}}
+{"id": "eq_linear-3", "dataset": "eq_linear", "question": "What is h(2)?", "database": "FUNCTION TABLE\ng(x) = 3*x + 3\nh(x) = 3*x + 7\ns(x) = 4*x + 4", "gold": ["13"], "meta": {"func": "h", "x": 2, "a": 3, "b": 7}}
+{"id": "eq_linear-4", "dataset": "eq_linear", "question": "What is p(4)?", "database": "FUNCTION TABLE\ng(x) = 4*x + 1\nh(x) = 3*x + 5\np(x) = 2*x + 6", "gold": ["14"], "meta": {"func": "p", "x": 4, "a": 2, "b": 6}}
+{"id": "eq_linear-5", "dataset": "eq_linear", "question": "What is r(3)?", "database": "FUNCTION TABLE\nf(x) = 4*x + 8\nh(x) = 4*x + 3\nr(x) = 5*x + 8", "gold": ["23"], "meta": {"func": "r", "x": 3, "a": 5, "b": 8}}
+{"id": "eq_linear-6", "dataset": "eq_linear", "question": "What is h(2)?", "database": "FUNCTION TABLE\nf(x) = 4*x + 7\nh(x) = 2*x + 9\ns(x) = 5*x + 6", "gold": ["13"], "meta": {"func": "h", "x": 2, "a": 2, "b": 9}}
+{"id": "eq_linear-7", "dataset": "eq_linear", "question": "What is g(4)?", "database": "FUNCTION TABLE\nf(x) = 3*x + 8\ng(x) = 4*x + 9\np(x) = 3*x + 2", "gold": ["25"], "meta": {"func": "g", "x": 4, "a": 4, "b": 9}}

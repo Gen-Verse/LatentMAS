@@ -1,0 +1,8 @@
+{"id": "eq_compose-0", "dataset": "eq_compose", "question": "What is h(g(5))?", "database": "FUNCTION TABLE\ng(x) = 5*x + 2\nh(x) = 2*x + 6\np(x) = 3*x + 3", "gold": ["60"], "meta": {"outer": "h", "inner": "g", "x": 5}}
+{"id": "eq_compose-1", "dataset": "eq_compose", "question": "What is g(p(5))?", "database": "FUNCTION TABLE\ng(x) = 5*x + 3\nh(x) = 2*x + 2\np(x) = 3*x + 4", "gold": ["98"], "meta": {"outer": "g", "inner": "p", "x": 5}}
+{"id": "eq_compose-2", "dataset": "eq_compose", "question": "What is h(q(2))?", "database": "FUNCTION TABLE\nf(x) = 3*x + 7\nh(x) = 2*x + 5\nq(x) = 3*x + 7", "gold": ["31"], "meta": {"outer": "h", "inner": "q", "x": 2}}
+{"id": "eq_compose-3", "dataset": "eq_compose", "question": "What is g(f(2))?", "database": "FUNCTION TABLE\nf(x) = 5*x + 3\ng(x) = 2*x + 7\nq(x) = 2*x + 4", "gold": ["33"], "meta": {"outer": "g", "inner": "f", "x": 2}}
+{"id": "eq_compose-4", "dataset": "eq_compose", "question": "What is f(g(3))?", "database": "FUNCTION TABLE\nf(x) = 4*x + 1\ng(x) = 2*x + 3\nq(x) = 2*x + 9", "gold": ["37"], "meta": {"outer": "f", "inner": "g", "x": 3}}
+{"id": "eq_compose-5", "dataset": "eq_compose", "question": "What is g(f(4))?", "database": "FUNCTION TABLE\nf(x) = 3*x + 3\ng(x) = 2*x + 1\np(x) = 3*x + 2", "gold": ["31"], "meta": {"outer": "g", "inner": "f", "x": 4}}
+{"id": "eq_compose-6", "dataset": "eq_compose", "question": "What is q(f(4))?", "database": "FUNCTION TABLE\nf(x) = 3*x + 9\np(x) = 2*x + 6\nq(x) = 5*x + 4", "gold": ["109"], "meta": {"outer": "q", "inner": "f", "x": 4}}
+{"id": "eq_compose-7", "dataset": "eq_compose", "question": "What is f(g(2))?", "database": "FUNCTION TABLE\nf(x) = 3*x + 7\ng(x) = 5*x + 6\nh(x) = 3*x + 1", "gold": ["55"], "meta": {"outer": "f", "inner": "g", "x": 2}}

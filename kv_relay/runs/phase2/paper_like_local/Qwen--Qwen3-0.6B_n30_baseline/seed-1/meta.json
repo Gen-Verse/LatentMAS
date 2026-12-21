@@ -1,0 +1,62 @@
+{
+ "host": "Jia-Hiang",
+ "platform": "Windows-10-10.0.26300-SP0",
+ "git": {
+  "commit": "86d1ba958f6eff7be40f0b9b72780c166c581430",
+  "branch": "main",
+  "dirty": true
+ },
+ "probe": {
+  "python": "3.11.16",
+  "executable": "D:\\Projects\\a2i2\\.latentmas_test\\venv\\Scripts\\python.exe",
+  "packages": {
+   "torch": "2.5.1+cu121",
+   "transformers": "4.57.1",
+   "datasets": "3.6.0",
+   "accelerate": "1.7.0",
+   "numpy": "2.4.6",
+   "tqdm": "4.70.1",
+   "vllm": null
+  },
+  "problems": [
+   "numpy 2.4.6 is outside requirements.txt (numpy<2)"
+  ],
+  "cuda": {
+   "torch_cuda": "12.1",
+   "devices": [
+    {
+     "name": "NVIDIA GeForce GTX 1650",
+     "cc": "7.5",
+     "total_gb": 4.0,
+     "free_gb": 3.2
+    }
+   ]
+  }
+ },
+ "env": {
+  "HF_HOME": "D:\\Projects\\a2i2\\.latentmas_test\\hf",
+  "HF_HUB_OFFLINE": "1"
+ },
+ "started": "2026-12-19 16:56:10",
+ "returncode": 0,
+ "seconds": 1772.6,
+ "finished": "2026-12-19 17:25:42",
+ "summary": {
+  "method": "baseline",
+  "model": "Qwen/Qwen3-0.6B",
+  "split": "test",
+  "seed": 1,
+  "max_samples": 30,
+  "accuracy": 0.6666666666666666,
+  "correct": 20,
+  "total_time_sec": 1752.3504,
+  "time_per_sample_sec": 58.4117,
+  "token_stats": {
+   "singleagent": {
+    "input_tokens": 4143,
+    "output_tokens": 32415,
+    "latent_steps": 0
+   }
+  }
+ }
+}

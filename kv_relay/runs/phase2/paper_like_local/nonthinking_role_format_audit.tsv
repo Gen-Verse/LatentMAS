@@ -1,0 +1,13 @@
+﻿run	case	n	correct	plan_feedback	immediate_think_close
+gsm8k_0p6b_bf16	solo	30	14	0	0
+gsm8k_0p6b_bf16	m0	30	15	0	0
+gsm8k_0p6b_bf16	full	30	12	0	0
+gsm8k_0p6b_bf16	cutZ	30	15	0	0
+gsm8k_0p6b_nf4	solo	30	12	0	0
+gsm8k_0p6b_nf4	m0	30	12	0	0
+gsm8k_0p6b_nf4	full	30	7	0	0
+gsm8k_0p6b_nf4	cutZ	30	11	0	0
+gsm8k_4b	solo	30	26	0	0
+gsm8k_4b	m0	30	28	0	0
+gsm8k_4b	full	30	18	0	1
+gsm8k_4b	cutZ	30	26	0	0

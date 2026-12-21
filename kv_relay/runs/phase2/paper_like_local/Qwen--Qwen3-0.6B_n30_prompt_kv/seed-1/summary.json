@@ -1,0 +1,33 @@
+{
+ "method": "latent_mas",
+ "model": "Qwen/Qwen3-0.6B",
+ "split": "test",
+ "seed": 1,
+ "max_samples": 30,
+ "accuracy": 0.03333333333333333,
+ "correct": 1,
+ "total_time_sec": 253.8097,
+ "time_per_sample_sec": 8.4603,
+ "token_stats": {
+  "planner": {
+   "input_tokens": 4533,
+   "output_tokens": 0,
+   "latent_steps": 0
+  },
+  "critic": {
+   "input_tokens": 5763,
+   "output_tokens": 0,
+   "latent_steps": 0
+  },
+  "refiner": {
+   "input_tokens": 5343,
+   "output_tokens": 0,
+   "latent_steps": 0
+  },
+  "judger": {
+   "input_tokens": 5223,
+   "output_tokens": 4133,
+   "latent_steps": 0
+  }
+ }
+}

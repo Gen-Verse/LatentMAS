@@ -16,7 +16,7 @@ def set_seed(seed: int) -> None:
 
 
 def auto_device(device: Optional[str] = None) -> torch.device:
-    if device is not None:
+    if device not in (None, "auto"):
         return torch.device(device)
     if torch.cuda.is_available():
         return torch.device("cuda")

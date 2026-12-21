@@ -1,0 +1,15 @@
+# python
+__pycache__/
+*.pyc
+
+# experiment outputs written by launch.py (one folder per job)
+outputs/
+
+# local environments, caches, secrets
+.venv/
+venv/
+.env
+
+# local-only
+LatentMAS_architecture_20261112/
+kv_relay/__pycache__/

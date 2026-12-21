@@ -1,7 +1,4 @@
-import os
-import csv
 import torch
-import matplotlib.pyplot as plt
 from typing import Dict, List, Optional, Tuple
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -10,6 +7,17 @@ try:
     _HAS_VLLM = True
 except ImportError:
     _HAS_VLLM = False
+
+
+_DTYPES = {"bfloat16": torch.bfloat16, "float16": torch.float16, "float32": torch.float32}
+
+
+def _resolve_dtype(name: Optional[str]) -> torch.dtype:
+    """'auto' keeps the upstream behaviour (bf16 whenever CUDA exists, else fp32). An explicit name overrides it,
+    e.g. float32 on a GPU without native bf16 (float16 overflows for Qwen3) or for CPU debugging."""
+    if name in (None, "auto"):
+        return torch.bfloat16 if torch.cuda.is_available() else torch.float32
+    return _DTYPES[name]
 
 
 def _ensure_pad_token(tokenizer: AutoTokenizer) -> None:
@@ -79,8 +87,8 @@ class ModelWrapper:
             if use_second_hf:
                 self.HF_model = AutoModelForCausalLM.from_pretrained(
                     model_name,
-                    torch_dtype=(torch.bfloat16 if torch.cuda.is_available() else torch.float32),
-                ).to(args.device2).eval() 
+                    torch_dtype=_resolve_dtype(getattr(args, "dtype", None)),
+                ).to(args.device2).eval()
                 self.embedding_layer = self.HF_model.get_input_embeddings()
                 self.HF_device = args.device2
                 # if self.latent_space_realign:
@@ -99,7 +107,7 @@ class ModelWrapper:
         with torch.no_grad():
             self.model = AutoModelForCausalLM.from_pretrained(
                 model_name,
-                torch_dtype=(torch.bfloat16 if torch.cuda.is_available() else torch.float32),
+                torch_dtype=_resolve_dtype(getattr(args, "dtype", None)),
             )
         if len(self.tokenizer) != self.model.get_input_embeddings().weight.shape[0]:
             self.model.resize_token_embeddings(len(self.tokenizer))

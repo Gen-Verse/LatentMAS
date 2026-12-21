@@ -6,7 +6,6 @@ from models import ModelWrapper
 from prompts import build_agent_messages_hierarchical_text_mas, build_agent_messages_sequential_text_mas
 from utils import extract_gsm8k_answer, normalize_answer, extract_markdown_python_block, run_with_timeout
 import argparse
-import pdb
 
 class TextMASMethod:
     def __init__(
@@ -123,7 +122,6 @@ class TextMASMethod:
                         "output": text_out,
                     }
                 )
-            # import pdb; pdb.set_trace()
 
         results: List[Dict] = []
         for idx, item in enumerate(items):
@@ -178,3 +176,18 @@ class TextMASMethod:
 
     def run_item(self, item: Dict) -> Dict:
         return self.run_batch([item])[0]
+
+
+from .registry import register_method  # noqa: E402
+
+
+@register_method("text_mas", description="multi-agent, agents communicate through text")
+def _build(model, args):
+    return TextMASMethod(
+        model,
+        max_new_tokens_each=args.max_new_tokens,
+        temperature=args.temperature,
+        top_p=args.top_p,
+        generate_bs=args.generate_bs,
+        args=args,
+    )

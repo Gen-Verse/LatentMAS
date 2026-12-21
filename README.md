@@ -169,17 +169,19 @@ cd LatentMAS
 
 ```
 LatentMAS/
-│── run.py                 # Main entry for experiments
+│── run.py                 # Main entry for one experiment
+│── launch.py              # Config-driven launcher: sweeps, job-server/array jobs, machine settings
 │── models.py              # Wrapper for HF + vLLM + latent realignment
 │── methods/
+│   ├── registry.py        # @register_method: how a method becomes available to run.py / launch.py
 │   ├── baseline.py        # Single-agent baseline
 │   ├── text_mas.py        # Token-space multi-agent method
 │   └── latent_mas.py      # Latent-space multi-agent (our method)
 │── prompts.py             # Prompt constructors
-│── data.py                # Dataset loaders
-│── data/                  # Provided data + figures (We give medqa.json as an example here)
+│── data.py                # Dataset loaders (TASKS table)
+│── data/                  # Provided data (We give medqa.json as an example here)
 │── utils.py               # Answer parsing / timeout / helpers
-│── example_logs/          # Example logs from LatentMAS
+│── assets/                # Figures used by this README
 │── requirements.txt
 ```
 
@@ -226,9 +228,29 @@ python run.py --method latent_mas --model_name Qwen/Qwen3-14B --task gsm8k --pro
 ```
 
 
+## 🖥️ Running on a job server (`launch.py`)
+
+`launch.py` wraps `run.py` with one config, so the same command works on another machine.
+All parameters live in `Experiment` / `Machine` at the top of the file and can be overridden with `--config file.json`, `--preset`, `--set KEY=VALUE` and `--sweep KEY=V1,V2`.
+
+```bash
+python launch.py --check                      # python / packages / GPU / paths report, runs nothing
+python launch.py --preset smoke               # tiny run (Qwen3-0.6B, 2 samples) to validate a new machine
+python launch.py --list --sweep latent_steps=0,10,40 --sweep seed=1,2,3     # jobs + exact commands
+python launch.py --prefetch --set model_name=Qwen/Qwen3-4B                 # on a node WITH internet
+python launch.py --config exp.json --job-index $SLURM_ARRAY_TASK_ID        # one array task = one job
+```
+
+Machine-specific settings (`python`, `hf_home`, `output_root`, `offline`, `cuda_visible_devices`, ...) can also be given as `LATENTMAS_*` environment variables.
+Each job writes `config.json`, `meta.json`, `stdout.log`, `summary.json` and `preds.jsonl` under `outputs/<name>/<job>/` and is skipped when it already finished.
+
+**Adding a method:** write `methods/my_method.py` and register it with `@register_method` (see `methods/registry.py`); nothing else changes.
+Run it with `--set method=my_method` and pass its own flags with `--set extra.<flag>=<value>`.
+
+
 ## 📘 Example Logs
 
-Two example LatentMAS logs are provided for reference purposes:
+Two example LatentMAS logs are provided in the upstream repository (`example_logs/` at [Gen-Verse/LatentMAS](https://github.com/Gen-Verse/LatentMAS)):
 
 * `example_logs/qwen3_14b_mbppplus_sequential.txt`
 * `example_logs/qwen3_14b_humanevalplus_hierarchical.txt`

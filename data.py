@@ -1,3 +1,4 @@
+import os
 from typing import Dict, Iterable, Optional
 
 from datasets import load_dataset
@@ -196,12 +197,12 @@ def load_humanevalplus(
 
 
 # qa data from https://github.com/lupantech/AgentFlow/tree/main
-from typing import Iterable, Dict, Optional
-from datasets import load_dataset
+_MEDQA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "medqa.json")  # independent of the working directory
+
 
 def load_medqa(split=None, subset=None, cache_dir=None):
 
-    ds = load_dataset("json", data_files="./data/medqa.json", split='train')
+    ds = load_dataset("json", data_files=_MEDQA_PATH, split='train')
     for item in ds:
         question = item["query"]
         raw_answer = str(item["answer"])
@@ -221,3 +222,24 @@ def load_medqa(split=None, subset=None, cache_dir=None):
             "gold": gold,
         }
 
+
+
+# task name -> (loader, fixed split). A fixed split of None means "use --split" (upstream only did that for gsm8k).
+TASKS = {
+    "gsm8k": (load_gsm8k, None),
+    "aime2024": (load_aime2024, "train"),
+    "aime2025": (load_aime2025, "train"),
+    "gpqa": (load_gpqa_diamond, "test"),
+    "arc_easy": (load_arc_easy, "test"),
+    "arc_challenge": (load_arc_challenge, "test"),
+    "mbppplus": (load_mbppplus, "test"),
+    "humanevalplus": (load_humanevalplus, "test"),
+    "medqa": (load_medqa, "test"),
+}
+
+
+def load_task(task: str, split: str = "test") -> Iterable[Dict]:
+    if task not in TASKS:
+        raise ValueError(f"no {task} support (known tasks: {', '.join(TASKS)})")
+    loader, fixed_split = TASKS[task]
+    return loader(split=fixed_split or split)

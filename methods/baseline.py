@@ -118,3 +118,19 @@ class BaselineMethod:
 
     def run_item(self, item: Dict) -> Dict:
         return self.run_batch([item])[0]
+
+
+from .registry import register_method  # noqa: E402
+
+
+@register_method("baseline", description="single agent (no collaboration)")
+def _build(model, args):
+    return BaselineMethod(
+        model,
+        max_new_tokens=args.max_new_tokens,
+        temperature=args.temperature,
+        top_p=args.top_p,
+        generate_bs=args.generate_bs,
+        use_vllm=args.use_vllm,
+        args=args,
+    )

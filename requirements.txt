@@ -6,6 +6,5 @@ numpy<2
 tqdm
 accelerate
 datasets<4
-matplotlib
 # optional, only for --use_vllm:
 # vllm

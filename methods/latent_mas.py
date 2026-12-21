@@ -52,6 +52,14 @@ class LatentMASMethod:
             )
         self.task = args.task
 
+    def _wrap_sender_prompts(self, prompts: List[str]) -> List[str]:
+        mode = getattr(self.args, "sender_think_mode", "inherit")
+        if mode == "closed":
+            return [f"{prompt}<think>\n\n</think>\n\n" for prompt in prompts]
+        if mode == "inherit" and self.args.think:
+            return [f"{prompt}<think>" for prompt in prompts]
+        return prompts
+
     @staticmethod
     def _slice_tensor(tensor: torch.Tensor, tokens_to_keep: int) -> torch.Tensor:
         if tokens_to_keep <= 0:
@@ -115,10 +123,7 @@ class LatentMASMethod:
             if agent.role != "judger":
                 prev_past_len = _past_length(past_kv)
 
-                if self.args.think:
-                        wrapped_prompts = [f"{prompt}<think>" for prompt in prompts]
-                else: 
-                    wrapped_prompts = prompts
+                wrapped_prompts = self._wrap_sender_prompts(prompts)
 
                 wrapped_encoded = self.model.tokenizer(
                     wrapped_prompts,
@@ -288,10 +293,7 @@ class LatentMASMethod:
                 prev_past_len = _past_length(past_kv)
 
                 # to wrap all latent thoughts from previous agents
-                if self.args.think:
-                        wrapped_prompts = [f"{prompt}<think>" for prompt in prompts]
-                else: 
-                    wrapped_prompts = prompts
+                wrapped_prompts = self._wrap_sender_prompts(prompts)
 
                 wrapped_encoded = self.model.tokenizer(
                     wrapped_prompts,
@@ -448,3 +450,19 @@ class LatentMASMethod:
 
     def run_item(self, item: Dict) -> Dict:
         return self.run_batch([item])[0]
+
+
+from .registry import register_method  # noqa: E402
+
+
+@register_method("latent_mas", description="multi-agent, agents communicate through latent steps + KV cache")
+def _build(model, args):
+    return LatentMASMethod(
+        model,
+        latent_steps=args.latent_steps,
+        judger_max_new_tokens=args.max_new_tokens,
+        temperature=args.temperature,
+        top_p=args.top_p,
+        generate_bs=args.generate_bs,
+        args=args,
+    )

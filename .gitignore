@@ -13,3 +13,5 @@ venv/
 # local-only
 LatentMAS_architecture_20261112/
 kv_relay/__pycache__/
+results/_smoke/
+scripts/__pycache__/

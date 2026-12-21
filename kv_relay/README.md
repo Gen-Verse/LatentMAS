@@ -32,3 +32,6 @@ Các file `*.sh` và `*.ps1` là script đã dùng trên máy tác giả (GTX 16
 
 ## Lưu ý
 Mọi số liệu để quan sát log: n=30 đến 100, một seed, Qwen3-0.6B bf16 và Qwen3-4B nf4, khớp mềm chưa phải giám khảo LLM.
+
+## Chạy trên model lớn
+Xem `../scripts/README.md` (một lệnh dựng sẵn mọi nhóm thí nghiệm, kết quả lưu ở `../results/<model>/<run-id>/`).

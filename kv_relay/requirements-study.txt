@@ -1,0 +1,10 @@
+# Versions the study ran on (Windows 11, GTX 1650 4 GB; Python 3.11):
+torch==2.5.1            # CUDA 12.1 build; any torch >= 2.5 should work
+transformers==4.57.1    # repo requirements.txt allows >=4.55.4,<4.58
+accelerate
+numpy
+tqdm
+datasets<4
+bitsandbytes==0.45.5    # only for --quant 4bit / nf4
+matplotlib              # report charts
+python-docx==1.2.0      # Word reports (make_*docx.py)

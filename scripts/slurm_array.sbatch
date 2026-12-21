@@ -1,0 +1,15 @@
+#!/bin/bash
+# One command of the suite per array task. Edit the #SBATCH lines and the variables below for your cluster.
+#   sbatch --array=0-14 scripts/slurm_array.sbatch      # all commands of the suite; all tasks of one array share the run-id slurm-<jobid>
+#   MODEL=Qwen/Qwen3-14B sbatch --array=0-4 scripts/slurm_array.sbatch   # only the asym_* commands
+#SBATCH --job-name=kvrelay
+#SBATCH --gpus=1
+#SBATCH --time=24:00:00
+#SBATCH --output=results/slurm-%A_%a.log
+set -e
+MODEL=${MODEL:-Qwen/Qwen3-8B}          # 8B bf16 ~ 20 GB VRAM, 14B bf16 ~ 36 GB; use QUANT=4bit for less
+QUANT=${QUANT:-none}
+SUITE=${SUITE:-all}
+export HF_HOME=${HF_HOME:-$HOME/.cache/huggingface}
+cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"   # repository root (submit from it)
+python scripts/run_suite.py --model "$MODEL" --quant "$QUANT" --suite "$SUITE" --run-id "${RUN_ID:-slurm-${SLURM_ARRAY_JOB_ID:-local}}" --index "${SLURM_ARRAY_TASK_ID:-0}" --run
